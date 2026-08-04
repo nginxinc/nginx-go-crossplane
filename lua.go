@@ -72,6 +72,13 @@ func (l *Lua) Lex(s *SubScanner, matchedToken string) <-chan NgxToken {
 					return
 				}
 				next := s.Text()
+				// NGINX treats an opening brace as the end of the current argument,
+				// except when it starts a parameter expansion such as ${variable}.
+				if next == "{" && arg != "" && !strings.HasSuffix(arg, "$") {
+					tokenCh <- NgxToken{Value: arg, Line: s.Line(), IsQuoted: false}
+					tokenDepth++
+					break
+				}
 				if isSpace(next) {
 					if arg != "" {
 						tokenCh <- NgxToken{Value: arg, Line: s.Line(), IsQuoted: false}
@@ -90,20 +97,22 @@ func (l *Lua) Lex(s *SubScanner, matchedToken string) <-chan NgxToken {
 		}
 
 		// check that Lua block starts correctly
-		for {
-			if !s.Scan() {
-				return
-			}
-			next := s.Text()
-
-			if !isSpace(next) {
-				if next != "{" {
-					lineno := s.Line()
-					tokenCh <- NgxToken{Error: &ParseError{File: &lexerFile, What: `expected "{" to start lua block`, Line: &lineno}}
+		if tokenDepth == 0 {
+			for {
+				if !s.Scan() {
 					return
 				}
-				tokenDepth++
-				break
+				next := s.Text()
+
+				if !isSpace(next) {
+					if next != "{" {
+						lineno := s.Line()
+						tokenCh <- NgxToken{Error: &ParseError{File: &lexerFile, What: `expected "{" to start lua block`, Line: &lineno}}
+						return
+					}
+					tokenDepth++
+					break
+				}
 			}
 		}
 
