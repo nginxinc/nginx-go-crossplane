@@ -9,6 +9,7 @@ package crossplane
 
 import (
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -441,6 +442,65 @@ func TestLex(t *testing.T) {
 					t.Fatalf("expected (%q,%d) but got (%q,%d)", expected.value, expected.line, token.Value, token.Line)
 				}
 				i++
+			}
+		})
+	}
+}
+
+func TestLex_setByLuaBlockOpeningBraceDelimiter(t *testing.T) {
+	t.Parallel()
+
+	testcases := []struct {
+		name        string
+		config      string
+		expectedArg string
+	}{
+		{
+			name:        "whitespace before opening brace",
+			config:      `set_by_lua_block $pass { return { ok = true } }`,
+			expectedArg: "$pass",
+		},
+		{
+			name:        "opening brace adjacent to output variable",
+			config:      `set_by_lua_block $pass{ return { ok = true } }`,
+			expectedArg: "$pass",
+		},
+		{
+			name:        "whitespace after braced variable",
+			config:      `set_by_lua_block ${pass} { return { ok = true } }`,
+			expectedArg: "${pass}",
+		},
+		{
+			name:        "opening brace adjacent to braced variable",
+			config:      `set_by_lua_block ${pass}{ return { ok = true } }`,
+			expectedArg: "${pass}",
+		},
+	}
+
+	for _, testcase := range testcases {
+		testcase := testcase
+		t.Run(testcase.name, func(t *testing.T) {
+			t.Parallel()
+
+			var actual []string
+			options := LexOptions{
+				Lexers: []RegisterLexer{lua.RegisterLexer()},
+			}
+			for token := range LexWithOptions(strings.NewReader(testcase.config), options) {
+				if token.Error != nil {
+					t.Fatal(token.Error)
+				}
+				actual = append(actual, token.Value)
+			}
+
+			expected := []string{
+				setByLuaBlock,
+				testcase.expectedArg,
+				" return { ok = true } ",
+				";",
+			}
+			if !reflect.DeepEqual(actual, expected) {
+				t.Fatalf("expected tokens %#v, got %#v", expected, actual)
 			}
 		})
 	}
