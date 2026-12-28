@@ -10,8 +10,10 @@ package crossplane
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -2397,6 +2399,73 @@ func TestParse(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestParseBlockArgumentCount(t *testing.T) {
+	t.Parallel()
+	const config = `http 123 {
+    server { listen 80; }
+}
+stream { server { listen 53; } }`
+	options := &ParseOptions{
+		Open: func(string) (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader(config)), nil
+		},
+	}
+
+	payload, err := Parse("nginx.conf", options)
+	require.NoError(t, err)
+	require.Equal(t, "failed", payload.Status)
+	require.Len(t, payload.Errors, 1)
+	const message = `invalid number of arguments in "http" directive in nginx.conf:1`
+	require.EqualError(t, payload.Errors[0].Error, message)
+	require.Len(t, payload.Config, 1)
+	parsed := payload.Config[0].Parsed
+	require.Len(t, parsed, 2)
+	require.Equal(t, "http", parsed[0].Directive)
+	require.Equal(t, []string{"123"}, parsed[0].Args)
+	require.Len(t, parsed[0].Block, 1)
+	require.Equal(t, "server", parsed[0].Block[0].Directive)
+	require.Len(t, parsed[0].Block[0].Block, 1)
+	require.Equal(t, "listen", parsed[0].Block[0].Block[0].Directive)
+	require.Equal(t, "stream", parsed[1].Directive)
+
+	options.StopParsingOnError = true
+	payload, err = Parse("nginx.conf", options)
+	require.EqualError(t, err, message)
+	require.Nil(t, payload)
+}
+
+func TestParseNestedBlockArgumentCount(t *testing.T) {
+	t.Parallel()
+	const config = `http {
+    server extra {
+        listen 80;
+        worker_processes 2;
+    }
+    server {}
+}
+events {}`
+	payload, err := Parse("nginx.conf", &ParseOptions{
+		Open: func(string) (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader(config)), nil
+		},
+	})
+	require.NoError(t, err)
+	require.Len(t, payload.Errors, 2)
+	var parent, child *ParseError
+	require.ErrorAs(t, payload.Errors[0].Error, &parent)
+	require.Equal(t, `invalid number of arguments in "server" directive`, parent.What)
+	require.Equal(t, "http", parent.BlockCtx)
+	require.ErrorAs(t, payload.Errors[1].Error, &child)
+	require.Equal(t, `"worker_processes" directive is not allowed here`, child.What)
+	require.Equal(t, "server", child.BlockCtx)
+	require.Len(t, payload.Config, 1)
+	parsed := payload.Config[0].Parsed
+	require.Len(t, parsed, 2)
+	require.Len(t, parsed[0].Block, 2)
+	require.Equal(t, "server", parsed[0].Block[1].Directive)
+	require.Equal(t, "events", parsed[1].Directive)
 }
 
 //nolint:errchkjson

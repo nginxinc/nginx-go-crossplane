@@ -23,6 +23,7 @@ var (
 	hasMagic           = regexp.MustCompile(`[*?[]`)
 	osOpen             = func(path string) (io.ReadCloser, error) { return os.Open(path) }
 	ErrPrematureLexEnd = errors.New("premature end of file")
+	errBlockArgCount   = errors.New("invalid block argument count")
 )
 
 type blockCtx []string
@@ -342,8 +343,11 @@ func (p *parser) parse(parsing *Config, tokens <-chan NgxToken, ctx blockCtx, co
 					break
 				}
 			}
-			// keep on parsin'
-			continue
+			// A block with the wrong argument count still introduces a context.
+			// Let normal recursion check its children and consume its closing brace.
+			if !errors.Is(perr, errBlockArgCount) {
+				continue
+			}
 		} else if err != nil {
 			return nil, err
 		}

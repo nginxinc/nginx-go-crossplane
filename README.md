@@ -31,6 +31,11 @@ func main() {
 }
 ```
 
+By default, a block with the wrong number of arguments, such as `http 123 { ... }`,
+is retained in the failed payload. The parser reports the error, checks the
+directives inside the block in their own context, and continues after the
+closing brace. Set `StopParsingOnError: true` to stop at the first error.
+
 ## Build
 This is an example that takes a path to a JSON file, converts it to an NGINX config, and prints the result to stdout.
 ```go

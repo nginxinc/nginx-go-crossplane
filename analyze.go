@@ -206,8 +206,10 @@ func analyze(fname string, stmt *Directive, term string, ctx blockCtx, options *
 	// do this in reverse because we only throw errors at the end if no masks
 	// are valid, and typically the first bit mask is what the parser expects
 	var what string
+	var cause error
 	for i := 0; i < len(ctxMasks); i++ {
 		mask := ctxMasks[i]
+		cause = nil
 		// if the directive is an expression type, there must be '(' 'expr' ')' args
 		if (mask&ngxConfExpr) > 0 && !validExpr(stmt) {
 			what = fmt.Sprintf(`directive "%s"'s is not enclosed in parentheses`, stmt.Directive)
@@ -238,15 +240,19 @@ func analyze(fname string, stmt *Directive, term string, ctx blockCtx, options *
 			what = fmt.Sprintf(`invalid value "%s" in "%s" directive, it must be "on" or "off"`, stmt.Args[0], stmt.Directive)
 		} else {
 			what = fmt.Sprintf(`invalid number of arguments in "%s" directive`, stmt.Directive)
+			if mask&ngxConfBlock != 0 {
+				cause = errBlockArgCount
+			}
 		}
 	}
 
 	return &ParseError{
-		What:      what,
-		File:      &fname,
-		Line:      &stmt.Line,
-		Statement: stmt.String(),
-		BlockCtx:  ctx.getLastBlock(),
+		What:        what,
+		File:        &fname,
+		Line:        &stmt.Line,
+		Statement:   stmt.String(),
+		BlockCtx:    ctx.getLastBlock(),
+		originalErr: cause,
 	}
 }
 
