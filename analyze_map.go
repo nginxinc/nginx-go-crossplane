@@ -26,8 +26,12 @@ var mapBodies = map[string]mapParameterMasks{
 		defaultMasks:          ngxConfTake1,
 	},
 	"map": {
-		specialParameterMasks: map[string]uint{"volatile": ngxConfNoArgs, "hostnames": ngxConfNoArgs},
-		defaultMasks:          ngxConfTake1,
+		// With a value, these parameters are ordinary map keys.
+		specialParameterMasks: map[string]uint{
+			"volatile":  ngxConfNoArgs | ngxConfTake1,
+			"hostnames": ngxConfNoArgs | ngxConfTake1,
+		},
+		defaultMasks: ngxConfTake1,
 	},
 	"match": {
 		defaultMasks: ngxConf1More,

@@ -42,11 +42,21 @@ func TestAnalyzeMapBody(t *testing.T) {
 			},
 			term: ";",
 		},
+		"valid map volatile key": {
+			mapDirective: "map",
+			parameter: &Directive{
+				Directive: "volatile",
+				Args:      []string{"true"},
+				Line:      5,
+				Block:     Directives{},
+			},
+			term: ";",
+		},
 		"invalid map volatile parameter": {
 			mapDirective: "map",
 			parameter: &Directive{
 				Directive: "volatile",
-				Args:      []string{"1"},
+				Args:      []string{"true", "extra"},
 				Line:      5,
 				Block:     Directives{},
 			},
@@ -62,11 +72,21 @@ func TestAnalyzeMapBody(t *testing.T) {
 			},
 			term: ";",
 		},
+		"valid map hostnames key": {
+			mapDirective: "map",
+			parameter: &Directive{
+				Directive: "hostnames",
+				Args:      []string{"enabled"},
+				Line:      5,
+				Block:     Directives{},
+			},
+			term: ";",
+		},
 		"invalid map hostnames parameter": {
 			mapDirective: "map",
 			parameter: &Directive{
 				Directive: "hostnames",
-				Args:      []string{"foo"},
+				Args:      []string{"enabled", "extra"},
 				Line:      5,
 				Block:     Directives{},
 			},
