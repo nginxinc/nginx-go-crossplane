@@ -117,6 +117,31 @@ func Match(directive string) ([]uint, bool) {
 ```
 You can redirect the stdout into a `.go` file, and pass the generated `matchFunc` to `ParseOptions.DirectiveSources` when invoking `Parse`.
 
+### Custom map-like blocks
+
+For a third-party block such as `mld { a 1; b 2; switch; }`, use
+`DirectiveSources` to describe the block header and `MapParameterMasks` to
+describe its contents. The parser marks these entries as map parameters,
+so keys such as `include` are data and do not trigger directive processing.
+
+```go
+options := &crossplane.ParseOptions{
+    MapParameterMasks: map[string]func(string) uint{
+        "mld": func(key string) uint {
+            if key == "switch" {
+                return 1 << 0 // NGX_CONF_NOARGS
+            }
+            return 1 << 1 // NGX_CONF_TAKE1
+        },
+    },
+}
+```
+
+When using `ErrorOnUnknownDirectives`, also register the module's header
+matcher in `options.DirectiveSources`. A callback replaces the parameter
+rules for that block only in parses using these options. Omitted or nil
+callbacks leave the built-in rules in place.
+
 ## Contributing
 
 If you'd like to contribute to the project, please read our [Contributing guide](CONTRIBUTING.md).

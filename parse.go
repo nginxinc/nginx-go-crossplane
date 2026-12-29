@@ -111,6 +111,12 @@ type ParseOptions struct {
 	DirectiveSources []MatchFunc
 
 	LexOptions LexOptions
+
+	// MapParameterMasks maps a block name to a function returning the NGINX
+	// argument mask for each parameter name in its body. A non-nil function
+	// replaces the built-in body rules for that block for this parse only.
+	// DirectiveSources still controls validation of the block header.
+	MapParameterMasks map[string]func(parameter string) uint
 }
 
 // Parse parses an NGINX configuration file.
@@ -302,8 +308,9 @@ func (p *parser) parse(parsing *Config, tokens <-chan NgxToken, ctx blockCtx, co
 
 		// if inside "map-like" block - add contents to payload, but do not parse further
 		if len(ctx) > 0 {
-			if _, ok := mapBodies[ctx[len(ctx)-1]]; ok {
-				mapErr := analyzeMapBody(parsing.File, stmt, t.Value, ctx[len(ctx)-1])
+			block := ctx.getLastBlock()
+			if mask, ok := p.options.mapParameterMask(block, stmt.Directive); ok {
+				mapErr := analyzeMapBody(parsing.File, stmt, t.Value, block, mask)
 				if mapErr != nil && p.options.StopParsingOnError {
 					return nil, mapErr
 				} else if mapErr != nil {
