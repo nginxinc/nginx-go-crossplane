@@ -40,21 +40,30 @@ var mapBodies = map[string]mapParameterMasks{
 	},
 	"geoip2": {
 		specialParameterMasks: map[string]uint{"auto_reload": ngxConfTake1},
-		defaultMasks: ngxConf1More,
+		defaultMasks:          ngxConf1More,
 	},
 	"otel_exporter": {
 		defaultMasks: ngxConfTake1,
 	},
 }
 
+func (o *ParseOptions) mapParameterMask(block, parameter string) (uint, bool) {
+	if mask := o.MapParameterMasks[block]; mask != nil {
+		return mask(parameter), true
+	}
+	masks, known := mapBodies[block]
+	if !known {
+		return 0, false
+	}
+	if mask, ok := masks.specialParameterMasks[parameter]; ok {
+		return mask, true
+	}
+	return masks.defaultMasks, true
+}
+
 // analyzeMapBody validates the body of a map-like directive. Map-like directives are block directives
 // that don't contain nginx directives, and therefore cannot be analyzed in the same way as other blocks.
-func analyzeMapBody(fname string, parameter *Directive, term string, mapCtx string) error {
-	masks, known := mapBodies[mapCtx]
-	// if we're not inside a known map-like directive, don't bother analyzing
-	if !known {
-		return nil
-	}
+func analyzeMapBody(fname string, parameter *Directive, term string, mapCtx string, mask uint) error {
 	if term != ";" {
 		return &ParseError{
 			What:      fmt.Sprintf(`unexpected "%s"`, term),
@@ -64,23 +73,6 @@ func analyzeMapBody(fname string, parameter *Directive, term string, mapCtx stri
 			BlockCtx:  mapCtx,
 		}
 	}
-
-	if mask, ok := masks.specialParameterMasks[parameter.Directive]; ok {
-		// use mask to check the parameter's arguments
-		if hasValidArguments(mask, parameter.Args) {
-			return nil
-		}
-
-		return &ParseError{
-			What:      "invalid number of parameters",
-			File:      &fname,
-			Line:      &parameter.Line,
-			Statement: parameter.String(),
-			BlockCtx:  mapCtx,
-		}
-	}
-
-	mask := masks.defaultMasks
 
 	// use mask to check the parameter's arguments
 	if hasValidArguments(mask, parameter.Args) {

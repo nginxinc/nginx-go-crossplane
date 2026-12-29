@@ -246,7 +246,10 @@ func TestAnalyzeMapBody(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			err := analyzeMapBody("nginx.conf", tc.parameter, tc.term, tc.mapDirective)
+			var options ParseOptions
+			mask, ok := options.mapParameterMask(tc.mapDirective, tc.parameter.Directive)
+			require.True(t, ok)
+			err := analyzeMapBody("nginx.conf", tc.parameter, tc.term, tc.mapDirective, mask)
 			if tc.wantErr == nil {
 				require.NoError(t, err)
 				return
